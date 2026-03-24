@@ -29,8 +29,12 @@ def on_message(client, userdata, msg):
             print(f"{RED}🚨 [緊急報警] 檢測到電池欠壓危險！{RESET}")
             print(f"{RED}   👉 當前電壓: {voltage}V (極限閾值: 3.2V){RESET}")
             print(f"{RED}   👉 當前電量: {soc}%{RESET}")
-            print(f"{RED}   請立即切斷負載並回充電池！{RESET}")
+            print(f"{RED}   [自動防禦] 系統正在下發「緊急切斷」指令至硬件端！{RESET}")
             print(f"{RED}{'='*60}{RESET}\n")
+            
+            # 【自動化控制核心】：檢測到異常，主動下發切斷
+            client.publish("ems/bms/control", json.dumps({"command": "cut_off"}))
+            
             time.sleep(1) # 防止日誌刷太快，這裡稍微節流
         elif voltage >= 4.1:
             print(f"{YELLOW}⚡ [預警] 電壓處於高位: {voltage}V，接近滿充狀態。{RESET}")

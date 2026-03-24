@@ -8,7 +8,7 @@ all: bms_sender gateway
 
 # 编译 1F：虚拟 BMS 发送器
 bms_sender: bms_sender.cpp
-	$(CXX) $(CXXFLAGS) -o $@ $<
+	$(CXX) $(CXXFLAGS) -o $@ $< -lpthread
 
 # 编译 2F：边缘网关（需要 libmosquitto）
 gateway: gateway.cpp

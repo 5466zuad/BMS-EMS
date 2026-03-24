@@ -22,10 +22,14 @@ private:
     uint32_t can_id;
     
     bool is_running;
+    bool is_cutoff; 
+    std::chrono::steady_clock::time_point last_heartbeat_time; // 【新增】：記錄最後一次收到心跳的時間
 
 public:
     BmsSimulator(const std::string& iface, float init_soc, float init_vol, float init_cur, uint32_t id)
-        : can_socket(-1), interface_name(iface), soc(init_soc), voltage(init_vol), current(init_cur), can_id(id), is_running(false) {}
+        : can_socket(-1), interface_name(iface), soc(init_soc), voltage(init_vol), current(init_cur), can_id(id), is_running(false), is_cutoff(false) {
+            last_heartbeat_time = std::chrono::steady_clock::now();
+        }
 
     ~BmsSimulator() {
         stop();
@@ -55,16 +59,21 @@ public:
             return false;
         }
 
-        std::cout << "🚀 " << interface_name << " 已就緒！" << std::endl;
+        std::cout << "🚀 " << interface_name << " 已就緒！ (監聽 & 看門狗啟動)" << std::endl;
         return true;
     }
 
     void start() {
         if (can_socket < 0) return;
         is_running = true;
-        std::cout << "🔋 [單體模式] 開始發送 3.0V-4.2V 動態數據...\n" << std::endl;
+
+        std::thread listener(&BmsSimulator::listen_for_control, this);
+        listener.detach();
+
+        std::cout << "🔋 [單體模式] 開始發送數據...\n" << std::endl;
 
         while (is_running) {
+            check_watchdog(); // 【核心】：每一循環檢查通訊是否大斷線
             update_physical_model();
             send_can_frame();
             std::this_thread::sleep_for(std::chrono::milliseconds(1000));
@@ -80,13 +89,48 @@ public:
     }
 
 private:
+    // 【核心邏輯】：看門狗檢查
+    void check_watchdog() {
+        auto now = std::chrono::steady_clock::now();
+        auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - last_heartbeat_time).count();
+        
+        if (elapsed > 3) { // 超過 3 秒沒收到網關心跳，自動切斷
+            if (!is_cutoff) {
+                std::cout << "\n⚠️  [看門狗報警] 失去網關通訊 (Timeout > 3s)！自動進入安全切斷狀態..." << std::endl;
+                is_cutoff = true;
+            }
+        }
+    }
+
+    void listen_for_control() {
+        struct can_frame frame;
+        while (is_running) {
+            int nbytes = read(can_socket, &frame, sizeof(struct can_frame));
+            if (nbytes > 0) {
+                if (frame.can_id == 0x201) {
+                    last_heartbeat_time = std::chrono::steady_clock::now(); // 刷新心跳
+                } else if (frame.can_id == 0x200) {
+                    if (frame.data[0] == 0x01) {
+                        std::cout << "\n🚨 [BMS 硬件] 收到緊急切斷指令！" << std::endl;
+                        is_cutoff = true;
+                    } else if (frame.data[0] == 0x00) {
+                        std::cout << "\n✅ [BMS 硬件] 恢復繼電器閉合。" << std::endl;
+                        is_cutoff = false;
+                        last_heartbeat_time = std::chrono::steady_clock::now(); // 重置時間
+                    }
+                }
+            }
+        }
+    }
+
     void update_physical_model() {
+        if (is_cutoff) return; 
+
         if (soc > 0.0f) {
             soc -= 0.1f; 
-            // 電壓隨 SOC 線性下降：100%->4.2V, 0%->3.0V
             voltage = 3.0f + (soc / 100.0f) * 1.2f;
         } else {
-            soc = 100.0f; // 循環模擬
+            soc = 100.0f; 
         }
     }
 
@@ -95,7 +139,6 @@ private:
         frame.can_id  = can_id;  
         frame.can_dlc = 8;      
 
-        // 放大 100 倍以保留兩位小數
         uint16_t pack_soc = static_cast<uint16_t>(soc * 100);
         uint16_t pack_vol = static_cast<uint16_t>(voltage * 100);
         uint16_t pack_cur = static_cast<uint16_t>((current + 10) * 100); 
@@ -106,7 +149,7 @@ private:
         frame.data[3] = pack_vol & 0xFF;        
         frame.data[4] = (pack_cur >> 8) & 0xFF; 
         frame.data[5] = pack_cur & 0xFF;        
-        frame.data[6] = 0x01;  
+        frame.data[6] = is_cutoff ? 0x00 : 0x01;  // Status Byte: 0x01=閉合, 0x00=切斷
         frame.data[7] = 0x00;  
 
         if (write(can_socket, &frame, sizeof(struct can_frame)) != sizeof(struct can_frame)) {
@@ -114,7 +157,11 @@ private:
             return;
         }
 
-        printf("[CAN發送] SOC=%.2f%%, V=%.2fV (ID: 0x%X)\n", soc, voltage, can_id);
+        if (is_cutoff) {
+            printf("[靜態] RELAY=OFF | SOC=%.2f%%, V=%.2fV\n", soc, voltage);
+        } else {
+            printf("[動態] RELAY=ON  | SOC=%.2f%%, V=%.2fV\n", soc, voltage);
+        }
     }
 };
 
