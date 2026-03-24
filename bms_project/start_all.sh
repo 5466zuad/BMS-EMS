@@ -1,15 +1,6 @@
 #!/bin/bash
-# BMS Project 一鍵啟動腳本cd /home/pum/下载/TXTX/bms_project/
-#./start_all.sh
-#./alerter.py
-## 1. 加載虛擬 CAN 內核模塊
-#sudo modprobe vcan
+# BMS Project 一鍵啟動腳本
 
-# 2. 創建一個名為 vcan0 的虛擬設備
-#sudo ip link add dev vcan0 type vcan
-
-# 3. 啟動該設備
-#sudo ip link set up vcan0
 
 
 # 1. 清理舊進程

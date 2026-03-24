@@ -26,8 +26,8 @@ MQTT_TOPIC   = "bms/data"
 
 INFLUX_URL    = "http://localhost:8086"
 INFLUX_TOKEN  = "U0WeltL6FSMe4uFgiSDPZh9DqSS9dHfipErGXPN3_XyCJGue-k8WbTO47BlyhK1dw0UY3E4oJVH_EGQSONX6HQ=="   # 与 docker-compose.yml 一致
-INFLUX_ORG    = "ESS_Project"
-INFLUX_BUCKET = "BMS_Data"
+INFLUX_ORG    = "my-org"
+INFLUX_BUCKET = "bms_bucket"
 
 logging.basicConfig(
     level=logging.INFO,
