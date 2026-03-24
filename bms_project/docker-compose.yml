@@ -1,0 +1,46 @@
+version: '3.8'
+
+# 一键拉起 4F + 顶楼：InfluxDB 时序金库 + Grafana 可视化大屏
+# 使用方法：docker compose up -d
+
+services:
+
+  # ─────────────────────────────────────
+  # 4F 金库：InfluxDB 2.x 时序数据库
+  # ─────────────────────────────────────
+  influxdb:
+    image: influxdb:2.7
+    container_name: bms_influxdb
+    restart: unless-stopped
+    ports:
+      - "8086:8086"            # Web UI + API 端口
+    environment:
+      DOCKER_INFLUXDB_INIT_MODE:        setup
+      DOCKER_INFLUXDB_INIT_USERNAME:    admin
+      DOCKER_INFLUXDB_INIT_PASSWORD:    adminpassword
+      DOCKER_INFLUXDB_INIT_ORG:         my-org
+      DOCKER_INFLUXDB_INIT_BUCKET:      bms_bucket
+      DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: U0WeltL6FSMe4uFgiSDPZh9DqSS9dHfipErGXPN3_XyCJGue-k8WbTO47BlyhK1dw0UY3E4oJVH_EGQSONX6HQ==
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+
+  # ─────────────────────────────────────
+  # 顶楼 颜值担当：Grafana 可视化大屏
+  # ─────────────────────────────────────
+  grafana:
+    image: grafana/grafana:latest
+    container_name: bms_grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"            # Web 浏览器访问端口
+    environment:
+      GF_SECURITY_ADMIN_USER:     admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+    volumes:
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - influxdb
+
+volumes:
+  influxdb_data:
+  grafana_data:

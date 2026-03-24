@@ -1,0 +1,6 @@
+2026-03-24 20:34:43,507 [INFO] 🗄️  InfluxDB 连接: http://localhost:8086 → 桶: BMS_Data
+/home/pum/下载/TXTX/bms_project/mqtt_to_influx.py:78: DeprecationWarning: Callback API version 1 is deprecated, update to latest version
+  self.client = mqtt.Client(client_id="bms_influx_bridge")
+2026-03-24 20:34:43,508 [INFO] 📡 连接 MQTT Broker: 127.0.0.1:1883
+2026-03-24 20:34:43,509 [INFO] 🚀 搬磚工已启动，等待 MQTT 数据...
+2026-03-24 20:34:43,509 [INFO] 🔔 已订阅 Topic: bms/data
